@@ -1,5 +1,7 @@
 import os
 import random
+from contextlib import closing
+from pathlib import Path
 
 import aiohttp
 import discord
@@ -127,7 +129,13 @@ def action_handler(name):
             + "."
         )
         await self.picture(
-            ctx, "Cartoon reaction", subject + " wholesome cartoon", text
+            ctx,
+            "Cartoon reaction",
+            subject + " wholesome cartoon",
+            text,
+            fallback=Path(__file__).resolve().parents[1] / "assets/reactions/punch.gif"
+            if name == "punch"
+            else None,
         )
 
     return invoke
@@ -176,7 +184,7 @@ class Fun(Cog):
             "Share a cartoon " + key + " reaction.",
         )
 
-    async def picture(self, ctx, title, query, text, sticker=False):
+    async def picture(self, ctx, title, query, text, sticker=False, fallback=None):
         await ctx.defer()
         embed = card(title, text)
         try:
@@ -185,6 +193,15 @@ class Fun(Cog):
             url = None
         if url:
             embed.set_image(url=url)
+        elif fallback:
+            if ctx.channel.permissions_for(ctx.guild.me).attach_files:
+                with closing(discord.File(fallback)) as file:
+                    embed.set_image(url=f"attachment://{file.filename}")
+                    await ctx.send(embed=embed, file=file)
+                return
+            embed.set_footer(
+                text="Enable Attach Files for Aurora to show the punch animation."
+            )
         else:
             embed.set_footer(
                 text="Media unavailable. Check the provider configuration or try another search."
