@@ -9,6 +9,8 @@ from discord.ext import commands
 
 from common import Cog, card, cog_method, need, say
 
+REACTION_DIR = Path(__file__).resolve().parents[1] / "assets/reactions"
+
 TEXT = {
     "8ball": [
         "The magic eight-ball says yes.",
@@ -115,7 +117,7 @@ def text_handler(name):
         need(len(question) <= 300, "Keep the prompt under 300 characters.")
         if name in {"howgay", "lesbian"}:
             need(not question, "Use this celebration for yourself without a target.")
-        await say(ctx, random.choice(TEXT[name]), name)
+        await self.send_animation(ctx, card(name, random.choice(TEXT[name])), name)
 
     return invoke
 
@@ -133,9 +135,7 @@ def action_handler(name):
             "Cartoon reaction",
             subject + " wholesome cartoon",
             text,
-            fallback=Path(__file__).resolve().parents[1] / "assets/reactions/punch.gif"
-            if name == "punch"
-            else None,
+            fallback=name,
         )
 
     return invoke
@@ -184,24 +184,39 @@ class Fun(Cog):
             "Share a cartoon " + key + " reaction.",
         )
 
+    async def send_animation(self, ctx, embed, name):
+        if ctx.channel.permissions_for(ctx.guild.me).attach_files:
+            with closing(discord.File(REACTION_DIR / f"{name}.gif")) as file:
+                embed.set_image(url=f"attachment://{file.filename}")
+                await ctx.send(embed=embed, file=file)
+        else:
+            embed.set_footer(
+                text="Enable Attach Files for Aurora to show this animation."
+            )
+            await ctx.send(embed=embed)
+
     async def picture(self, ctx, title, query, text, sticker=False, fallback=None):
         await ctx.defer()
         embed = card(title, text)
+        if fallback and ctx.channel.permissions_for(ctx.guild.me).attach_files:
+            await self.send_animation(ctx, embed, fallback)
+            return
         try:
             url = await media(self.bot, query, sticker)
         except (aiohttp.ClientError, TimeoutError, ValueError, KeyError):
             url = None
+        if not fallback and query.strip().casefold() in {
+            *TEXT,
+            *ACTIONS,
+            "weather",
+            "translate",
+        }:
+            fallback = query.strip().casefold()
         if url:
             embed.set_image(url=url)
         elif fallback:
-            if ctx.channel.permissions_for(ctx.guild.me).attach_files:
-                with closing(discord.File(fallback)) as file:
-                    embed.set_image(url=f"attachment://{file.filename}")
-                    await ctx.send(embed=embed, file=file)
-                return
-            embed.set_footer(
-                text="Enable Attach Files for Aurora to show the punch animation."
-            )
+            await self.send_animation(ctx, embed, fallback)
+            return
         else:
             embed.set_footer(
                 text="Media unavailable. Check the provider configuration or try another search."
@@ -248,10 +263,13 @@ class Fun(Cog):
             ) as r:
                 r.raise_for_status()
                 data = (await r.json())["current"]
-            await say(
+            await self.send_animation(
                 ctx,
-                f"{data['temperature_2m']} °C · wind {data['wind_speed_10m']} km/h · {data['time']} UTC",
-                place["name"],
+                card(
+                    place["name"],
+                    f"{data['temperature_2m']} °C · wind {data['wind_speed_10m']} km/h · {data['time']} UTC",
+                ),
+                "weather",
             )
         except (aiohttp.ClientError, TimeoutError, KeyError, ValueError):
             await say(ctx, "Weather provider unavailable.")
@@ -282,7 +300,11 @@ class Fun(Cog):
                 allow_redirects=False,
             ) as r:
                 r.raise_for_status()
-                await say(ctx, (await r.json())["translatedText"], "Translation")
+                await self.send_animation(
+                    ctx,
+                    card("Translation", (await r.json())["translatedText"]),
+                    "translate",
+                )
         except (aiohttp.ClientError, TimeoutError, ValueError, KeyError):
             await say(ctx, "Translation provider unavailable or language unsupported.")
 

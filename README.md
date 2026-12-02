@@ -24,7 +24,7 @@ Set `DISCORD_TOKEN` in the host's private environment settings or your local ign
 | `LOG_LEVEL` | Python log level, default `INFO`. |
 | `HOSTING_PLATFORM` | Deployment label, default `auto`. Both hosts run the same worker. |
 | `PROTECTED_MEMBER_IDS` | Optional comma-separated member IDs excluded from individual and bulk voice actions. |
-| `GIPHY_API_KEY` | Enables G-rated GIF and sticker searches. Roleplay actions still send their text when media is unavailable. |
+| `GIPHY_API_KEY` | Enables G-rated GIF and sticker searches. Fun and roleplay commands include bundled animations. Give Aurora Attach Files permission to display them without a provider key. |
 | `WEATHER_PROVIDER` | Set to `open-meteo` for city geocoding and current conditions. |
 | `TRANSLATE_URL`, `TRANSLATE_API_KEY` | HTTPS LibreTranslate translation endpoint and optional key. Submitted translation text goes to that provider. |
 

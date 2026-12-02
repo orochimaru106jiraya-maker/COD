@@ -27,3 +27,33 @@ class PunchTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict("os.environ", {"GIPHY_API_KEY": ""}):
             await cog.prefix_punch.callback(cog, ctx)
         ctx.send.assert_awaited_once()
+
+
+class AnimationCoverageTests(unittest.IsolatedAsyncioTestCase):
+    async def test_offline_art_for_every_fun_and_roleplay_command(self):
+        from unittest.mock import AsyncMock, MagicMock, patch
+
+        from cogs.fun import TEXT
+
+        cog = Fun(MagicMock())
+        with patch.dict("os.environ", {"GIPHY_API_KEY": ""}):
+            for name in [*TEXT, *ACTIONS]:
+                for command in (
+                    getattr(cog, f"prefix_{name}"),
+                    getattr(cog, f"group_{name}"),
+                ):
+                    with self.subTest(command=command.qualified_name):
+                        ctx = MagicMock()
+                        ctx.defer = AsyncMock()
+                        ctx.author.display_name = "Aurora"
+
+                        async def capture(*, embed, file, name=name):
+                            self.assertEqual(file.filename, f"{name}.gif")
+                            self.assertEqual(
+                                embed.image.url, f"attachment://{name}.gif"
+                            )
+                            self.assertIn(b"NETSCAPE2.0", file.fp.read())
+
+                        ctx.send = AsyncMock(side_effect=capture)
+                        await command.callback(cog, ctx)
+                        ctx.send.assert_awaited_once()
